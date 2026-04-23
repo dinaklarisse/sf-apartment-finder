@@ -1,7 +1,7 @@
 /**
- * Map rendering with Leaflet.
+ * Map rendering with Leaflet — multi-route shuttle visualization.
  */
-import { OFFICE, SHUTTLE_STOPS, COLORS } from './config.js';
+import { OFFICE, SHUTTLE_ROUTES, COLORS } from './config.js';
 
 let map = null;
 let routeLayer = null;
@@ -14,11 +14,13 @@ const ICON_OFFICE = L.divIcon({
   iconSize: [18, 18], iconAnchor: [9, 9],
 });
 
-const ICON_SHUTTLE = L.divIcon({
-  className: '',
-  html: `<div style="background:${COLORS.spark};border:2px solid ${COLORS.gray160};border-radius:50%;width:12px;height:12px"></div>`,
-  iconSize: [12, 12], iconAnchor: [6, 6],
-});
+function shuttleIcon(color) {
+  return L.divIcon({
+    className: '',
+    html: `<div style="background:${color};border:2px solid white;border-radius:50%;width:11px;height:11px;box-shadow:0 1px 3px rgba(0,0,0,.3)"></div>`,
+    iconSize: [11, 11], iconAnchor: [5, 5],
+  });
+}
 
 const ICON_APARTMENT = L.divIcon({
   className: '',
@@ -52,16 +54,27 @@ export function initMap() {
     .bindPopup(`<strong>Walmart Office</strong><br>${OFFICE.label}`)
     .addTo(map);
 
-  // Shuttle route line
-  const latlngs = SHUTTLE_STOPS.map(s => [s.lat, s.lng]);
-  L.polyline(latlngs, { color: COLORS.spark, weight: 4, opacity: 0.7, dashArray: '8 6' }).addTo(map);
+  // Draw each shuttle route
+  for (const route of SHUTTLE_ROUTES) {
+    // Line from stops → office
+    const latlngs = [
+      ...route.stops.map(s => [s.lat, s.lng]),
+      [OFFICE.lat, OFFICE.lng],
+    ];
+    L.polyline(latlngs, {
+      color: route.color,
+      weight: 3,
+      opacity: 0.55,
+      dashArray: '6 5',
+    }).bindPopup(`<strong>${route.name}</strong><br>${route.service}`).addTo(map);
 
-  // Shuttle stop markers
-  SHUTTLE_STOPS.forEach(s => {
-    L.marker([s.lat, s.lng], { icon: ICON_SHUTTLE })
-      .bindPopup(`<strong>Shuttle Stop</strong><br>${s.name}`)
-      .addTo(map);
-  });
+    // Stop markers
+    for (const s of route.stops) {
+      L.marker([s.lat, s.lng], { icon: shuttleIcon(route.color) })
+        .bindPopup(`<strong>${s.name}</strong><br>${route.name}<br><em>${route.service}</em>`)
+        .addTo(map);
+    }
+  }
 
   poiLayerGroup = L.layerGroup().addTo(map);
   markerLayer = L.layerGroup().addTo(map);
@@ -94,10 +107,10 @@ export function showApartment(lat, lng, label, passes) {
 export function showPOIs(pois) {
   poiLayerGroup.clearLayers();
   const styles = {
-    parks:     { color: '#2a8703', emoji: '🌳' },
-    groceries: { color: '#0053e2', emoji: '🛒' },
-    transit:   { color: '#ffc220', emoji: '🚇' },
-    dining:    { color: '#ea1100', emoji: '🍽️' },
+    parks:     { emoji: '🌳' },
+    groceries: { emoji: '🛒' },
+    transit:   { emoji: '🚇' },
+    dining:    { emoji: '🍽️' },
   };
   for (const [cat, items] of Object.entries(pois)) {
     const s = styles[cat];

@@ -90,15 +90,21 @@ function renderResult(data) {
           <span class="text-xs text-gray-400 block">(free-flow ${commute.freeFlowMin} min × ${RUSH_HOUR_MULTIPLIER}x)</span>
         </div>
         <div>
-          <span class="text-gray-400 block">Nearest Shuttle</span>
+          <span class="text-gray-400 block">Nearest Shuttle Stop</span>
           <span class="font-bold text-gray-700">${shuttle.nearest.name}</span>
-          <span class="text-xs text-gray-400 block">${shuttleDist} away</span>
+          <span class="text-xs text-gray-400 block">${shuttleDist} away · ${shuttle.nearest.route}</span>
         </div>
         <div>
           <span class="text-gray-400 block">On Shuttle Route?</span>
           <span class="font-bold ${shuttle.onRoute ? 'text-emerald-600' : 'text-gray-500'}">
             ${shuttle.onRoute ? `Yes (within ${SHUTTLE_PROXIMITY_M}m)` : 'No'}
           </span>
+          ${shuttle.onRoute && shuttle.nearbyRoutes.length
+            ? `<span class="text-xs text-emerald-500 block">${shuttle.nearbyRoutes.join(', ')}</span>`
+            : ''}
+          ${shuttle.onRoute
+            ? `<span class="text-xs text-gray-400 block">${shuttle.nearest.service}</span>`
+            : ''}
         </div>
       </div>
 

@@ -1,7 +1,7 @@
 /**
  * Scoring logic for apartment evaluation.
  */
-import { SHUTTLE_STOPS, SHUTTLE_PROXIMITY_M, RUSH_HOUR_MULTIPLIER, MAX_COMMUTE_MIN } from './config.js';
+import { ALL_SHUTTLE_STOPS, SHUTTLE_PROXIMITY_M, RUSH_HOUR_MULTIPLIER, MAX_COMMUTE_MIN } from './config.js';
 
 /**
  * Haversine distance between two points in meters.
@@ -18,15 +18,31 @@ export function haversineM(lat1, lng1, lat2, lng2) {
 
 /**
  * Check if address is near any shuttle stop.
- * Returns { onRoute: bool, nearestStop: { name, distM } }
+ * Returns { onRoute, nearestStop, nearbyStops[] }
  */
 export function checkShuttleProximity(lat, lng) {
-  let nearest = { name: '', distM: Infinity };
-  for (const stop of SHUTTLE_STOPS) {
+  let nearest = { name: '', distM: Infinity, route: '', service: '' };
+  const nearby = [];
+
+  for (const stop of ALL_SHUTTLE_STOPS) {
     const d = haversineM(lat, lng, stop.lat, stop.lng);
-    if (d < nearest.distM) nearest = { name: stop.name, distM: d };
+    if (d < nearest.distM) {
+      nearest = { name: stop.name, distM: d, route: stop.route, service: stop.service };
+    }
+    if (d <= SHUTTLE_PROXIMITY_M) {
+      nearby.push({ ...stop, distM: d });
+    }
   }
-  return { onRoute: nearest.distM <= SHUTTLE_PROXIMITY_M, nearest };
+
+  // Deduplicate by route name for the summary
+  const routeNames = [...new Set(nearby.map(s => s.route))];
+
+  return {
+    onRoute: nearest.distM <= SHUTTLE_PROXIMITY_M,
+    nearest,
+    nearbyStops: nearby,
+    nearbyRoutes: routeNames,
+  };
 }
 
 /**

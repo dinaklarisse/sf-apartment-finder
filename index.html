@@ -33,12 +33,12 @@
     <div class="bg-blue-50 border border-blue-100 rounded-xl px-5 py-4 text-sm text-blue-800">
       <p class="font-semibold mb-1">📋 How it works</p>
       <ul class="list-disc list-inside space-y-0.5 text-blue-700 text-xs">
-        <li>Enter an SF address — we geocode it and check <strong>two commute criteria</strong>:</li>
-        <li>✅ Within <strong>~0.5 mi of an estimated shuttle stop</strong> (Embarcadero → BART corridor → San Bruno)</li>
+        <li>Enter an address — we geocode it and check <strong>two commute criteria</strong>:</li>
+        <li>✅ Within <strong>~0.5 mi of a Walmart shuttle stop</strong> (8 routes from the official schedule)</li>
         <li>✅ Within <strong>≤30 min drive during rush hour</strong> (free-flow time × 1.55x traffic multiplier)</li>
         <li>Plus neighborhood scores: <strong>Walkability · Parks · Safety · Groceries</strong></li>
       </ul>
-      <p class="text-xs text-blue-500 mt-2">⚠️ Shuttle stops are approximated. Drive times use OSRM free-flow × 1.55x. Crime data from DataSF (last 12 months).</p>
+      <p class="text-xs text-blue-500 mt-2">Routes: Lombard/Van Ness/Civic · Divisadero/Castro/Noe · Mission · Haight · Park Presidio/19th · SoMa · Glen Park (Fri) · East Bay. Mon–Thu unless noted.</p>
     </div>
 
     <!-- Search -->
@@ -71,10 +71,9 @@
     <!-- Legend -->
     <div class="flex flex-wrap gap-4 text-xs text-gray-500 justify-center">
       <span class="flex items-center gap-1"><span class="inline-block w-3 h-3 rounded-full" style="background:#0053e2"></span> Walmart Office</span>
-      <span class="flex items-center gap-1"><span class="inline-block w-3 h-3 rounded-full" style="background:#ffc220;border:1px solid #888"></span> Shuttle Stop</span>
       <span class="flex items-center gap-1"><span class="inline-block w-3 h-3 rounded-full" style="background:#2a8703"></span> Apartment (pass)</span>
       <span class="flex items-center gap-1"><span class="inline-block w-3 h-3 rounded-full" style="background:#ea1100"></span> Apartment (fail)</span>
-      <span class="flex items-center gap-1"><span class="inline-block w-5 border-t-2 border-dashed" style="border-color:#ffc220"></span> Shuttle Route</span>
+      <span class="flex items-center gap-1"><span class="inline-block w-5 border-t-2 border-dashed" style="border-color:#888"></span> Shuttle routes (color-coded)</span>
     </div>
 
     <!-- Result -->
@@ -90,7 +89,7 @@
 
   <!-- Footer -->
   <footer class="text-center text-xs text-gray-400 py-6 px-4">
-    Data: OpenStreetMap · OSRM · DataSF · Overpass API — For personal apartment hunting, not official Walmart guidance.
+    Data: OpenStreetMap · OSRM · DataSF · Overpass API · Walmart Shuttle Schedule PDF — For personal apartment hunting. Drive times are estimates.
   </footer>
 
   <script type="module" src="js/app.js"></script>
