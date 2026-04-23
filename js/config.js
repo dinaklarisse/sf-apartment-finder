@@ -25,6 +25,7 @@ export const CRIME_RADIUS_M = 400;
 // Each route has a name, service days, and ordered stops with coords.
 // Stops listed are UNIQUE pickup/dropoff points (AM + PM combined).
 export const SHUTTLE_ROUTES = [
+  // ── Walmart corporate routes (from internal schedule pages 23-30) ──
   {
     name: 'Lombard / Van Ness / Civic Center',
     service: 'Mon–Thu',
@@ -95,11 +96,10 @@ export const SHUTTLE_ROUTES = [
     ],
   },
   {
-    name: 'SoMa / SFO Office',
+    name: 'SoMa / Brannan',
     service: 'Mon–Thu',
     color: '#ea1100',
     stops: [
-      { lat: 37.7978, lng: -122.4063, name: 'Broadway @ Osgood' },
       { lat: 37.7788, lng: -122.3956, name: 'Brannan @ 4th' },
       { lat: 37.7780, lng: -122.3983, name: 'Brannan @ 5th' },
     ],
@@ -122,6 +122,78 @@ export const SHUTTLE_ROUTES = [
       { lat: 37.8524, lng: -122.2700, name: 'Ashby BART' },
       { lat: 37.8285, lng: -122.2670, name: 'MacArthur BART' },
       { lat: 37.8046, lng: -122.2955, name: 'West Oakland P&R' },
+    ],
+  },
+
+  // ── Numbered Walmart routes (from schedule pages 13-20) ───────
+  {
+    name: 'Route 50 — SF → SBO / Sunnyvale',
+    service: 'Mon–Thu',
+    color: '#6b21a8',
+    stops: [
+      { lat: 37.7988, lng: -122.3987, name: 'Broadway @ Front St' },
+      { lat: 37.7745, lng: -122.4146, name: '8th @ Market' },
+      { lat: 37.7635, lng: -122.4183, name: 'S Van Ness @ 17th' },
+      { lat: 37.7513, lng: -122.4068, name: '25th @ Potrero' },
+    ],
+  },
+  {
+    name: 'Route 51 — SF → SBO / Sunnyvale',
+    service: 'Mon–Thu',
+    color: '#b45309',
+    stops: [
+      { lat: 37.7692, lng: -122.4530, name: 'Stanyan @ Waller' },
+      { lat: 37.7713, lng: -122.4372, name: 'Divisadero @ Haight' },
+      { lat: 37.7609, lng: -122.4350, name: '18th @ Castro' },
+      { lat: 37.7513, lng: -122.4272, name: '24th @ Church' },
+      { lat: 37.7459, lng: -122.4234, name: 'San Jose @ Valley' },
+    ],
+  },
+  {
+    name: 'Route 52 — Cupertino → SBO',
+    service: 'Mon–Thu',
+    color: '#0369a1',
+    stops: [
+      { lat: 37.3230, lng: -122.0322, name: '4080 Stevens Creek Blvd, Cupertino' },
+    ],
+  },
+  {
+    name: 'Route 54 — SF → Sunnyvale (via SoMa)',
+    service: 'Mon–Thu',
+    color: '#dc2626',
+    stops: [
+      { lat: 37.7876, lng: -122.4225, name: 'Bush @ Franklin' },
+      { lat: 37.7745, lng: -122.4146, name: '8th @ Market' },
+      { lat: 37.7847, lng: -122.3908, name: 'Harrison @ 2nd' },
+      { lat: 37.7625, lng: -122.3934, name: '18th @ Pennsylvania' },
+    ],
+  },
+  {
+    name: 'Route 55 — Newark / Union City → SBO',
+    service: 'Mon–Thu',
+    color: '#4d7c0f',
+    stops: [
+      { lat: 37.5434, lng: -122.0293, name: '6100 Newpark Mall Rd, Newark' },
+      { lat: 37.5899, lng: -122.0195, name: '30600 Dyer St, Union City' },
+    ],
+  },
+  {
+    name: 'Route 57 — Pleasanton → SBO',
+    service: 'Mon–Thu',
+    color: '#7e22ce',
+    stops: [
+      { lat: 37.6963, lng: -121.9105, name: '4501 Rosewood Dr, Pleasanton' },
+    ],
+  },
+  {
+    name: 'YouTube / GBus (shuttle sharing)',
+    service: 'Mon–Fri (Google schedule)',
+    color: '#16a34a',
+    stops: [
+      // GBus routes serve many SF neighborhoods — pickup at 901 Cherry Ave.
+      // Specific GBus stops not detailed in Walmart PDF, but riders can board
+      // any GBus heading to the San Bruno / Cherry Ave area.
+      { lat: 37.6208, lng: -122.4085, name: '901 Cherry Ave (GBus dropoff)' },
     ],
   },
 ];
