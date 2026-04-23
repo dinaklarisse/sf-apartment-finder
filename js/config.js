@@ -96,10 +96,25 @@ export const SHUTTLE_ROUTES = [
     ],
   },
   {
-    name: 'SoMa / Brannan',
+    name: 'Marin / 19th Ave',
+    service: 'Mon–Thu',
+    color: '#0e7490',
+    stops: [
+      { lat: 37.9735, lng: -122.5195, name: 'San Rafael Transit Center' },
+      { lat: 37.9060, lng: -122.5450, name: 'Mill Valley' },
+      // Then joins 19th Ave stops (Park Presidio, Kirkham, Wawona, Buckingham)
+      { lat: 37.7809, lng: -122.4712, name: 'Park Presidio @ Geary' },
+      { lat: 37.7601, lng: -122.4761, name: '19th @ Kirkham' },
+      { lat: 37.7475, lng: -122.4754, name: '19th @ Wawona' },
+      { lat: 37.7284, lng: -122.4751, name: '19th @ Buckingham' },
+    ],
+  },
+  {
+    name: 'SoMa / SFO Office',
     service: 'Mon–Thu',
     color: '#ea1100',
     stops: [
+      { lat: 37.7978, lng: -122.4035, name: 'Broadway @ Osgood' },
       { lat: 37.7788, lng: -122.3956, name: 'Brannan @ 4th' },
       { lat: 37.7780, lng: -122.3983, name: 'Brannan @ 5th' },
     ],
