@@ -1,0 +1,247 @@
+/**
+ * Main application logic — wires UI events to API + scoring + map.
+ */
+import { geocode, getDriveTime, getNearbyPOIs, getCrimeData } from './api.js';
+import { checkShuttleProximity, evaluateCommute,
+  scoreWalkability, scoreParks, scoreSafety, scoreGroceries,
+  scoreColor, scoreLabel } from './scoring.js';
+import { initMap, showRoute, showApartment, showPOIs } from './map.js';
+import { RUSH_HOUR_MULTIPLIER, MAX_COMMUTE_MIN, SHUTTLE_PROXIMITY_M } from './config.js';
+
+// ── Saved addresses (localStorage) ──────────────────────────────
+const STORAGE_KEY = 'sf_apt_saved';
+
+function loadSaved() {
+  try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || []; }
+  catch { return []; }
+}
+
+function saveAddress(entry) {
+  const list = loadSaved();
+  if (list.some(e => e.address === entry.address)) return;
+  list.unshift(entry);
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+  renderSaved();
+}
+
+function removeSaved(address) {
+  const list = loadSaved().filter(e => e.address !== address);
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+  renderSaved();
+}
+
+// ── UI helpers ──────────────────────────────────────────────────
+function $(id) { return document.getElementById(id); }
+
+function setLoading(on) {
+  $('btn-check').disabled = on;
+  $('spinner').classList.toggle('hidden', !on);
+  $('btn-text').textContent = on ? 'Analyzing…' : 'Check Address';
+}
+
+function renderBadge(score, label) {
+  const c = scoreColor(score);
+  const val = score === null ? 'N/A' : score;
+  const lbl = scoreLabel(score);
+  return `<div class="flex flex-col items-center gap-1">
+    <span class="text-xs font-medium text-gray-500 uppercase tracking-wide">${label}</span>
+    <span class="px-3 py-1 rounded-full text-sm font-bold ${c}">${val}</span>
+    <span class="text-xs text-gray-400">${lbl}</span>
+  </div>`;
+}
+
+function renderResult(data) {
+  const { commute, shuttle, pois, scores, geo, crimeData } = data;
+  const passIcon = commute.passesCommute
+    ? '<span class="text-green-600 text-2xl">✅</span>'
+    : '<span class="text-red-600 text-2xl">❌</span>';
+
+  const methodMap = {
+    shuttle: '🚐 On shuttle route',
+    drive:   '🚗 ≤30 min drive (rush hour)',
+    both:    '🚐 Shuttle + 🚗 short drive',
+    none:    '⚠️ Does not meet commute criteria',
+  };
+
+  const shuttleDist = shuttle.nearest.distM < 1000
+    ? `${Math.round(shuttle.nearest.distM)}m`
+    : `${(shuttle.nearest.distM / 1000).toFixed(1)}km`;
+
+  $('result').innerHTML = `
+    <div class="bg-white rounded-2xl shadow-lg border border-gray-100 overflow-hidden">
+      <!-- Header -->
+      <div class="px-6 py-4 ${commute.passesCommute ? 'bg-emerald-50 border-b border-emerald-100' : 'bg-red-50 border-b border-red-100'}">
+        <div class="flex items-center gap-3">
+          ${passIcon}
+          <div>
+            <h3 class="font-bold text-lg text-gray-800">${geo.display_name}</h3>
+            <p class="text-sm font-medium ${commute.passesCommute ? 'text-emerald-700' : 'text-red-700'}">
+              ${methodMap[commute.method]}
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Commute details -->
+      <div class="px-6 py-4 border-b border-gray-100 grid grid-cols-2 sm:grid-cols-3 gap-4 text-sm">
+        <div>
+          <span class="text-gray-400 block">Rush Hour Drive</span>
+          <span class="font-bold text-gray-700">~${commute.rushMinutes} min</span>
+          <span class="text-xs text-gray-400 block">(free-flow ${commute.freeFlowMin} min × ${RUSH_HOUR_MULTIPLIER}x)</span>
+        </div>
+        <div>
+          <span class="text-gray-400 block">Nearest Shuttle Stop</span>
+          <span class="font-bold text-gray-700">${shuttle.nearest.name}</span>
+          <span class="text-xs text-gray-400 block">${shuttleDist} away · ${shuttle.nearest.route}</span>
+        </div>
+        <div>
+          <span class="text-gray-400 block">On Shuttle Route?</span>
+          <span class="font-bold ${shuttle.onRoute ? 'text-emerald-600' : 'text-gray-500'}">
+            ${shuttle.onRoute ? `Yes (within ${SHUTTLE_PROXIMITY_M}m)` : 'No'}
+          </span>
+          ${shuttle.onRoute && shuttle.nearbyRoutes.length
+            ? `<span class="text-xs text-emerald-500 block">${shuttle.nearbyRoutes.join(', ')}</span>`
+            : ''}
+          ${shuttle.onRoute
+            ? `<span class="text-xs text-gray-400 block">${shuttle.nearest.service}</span>`
+            : ''}
+        </div>
+      </div>
+
+      <!-- Score tags -->
+      <div class="px-6 py-5 border-b border-gray-100">
+        <h4 class="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">Neighborhood Scores</h4>
+        <div class="flex flex-wrap justify-around gap-4">
+          ${renderBadge(scores.walkability, '🚶 Walkability')}
+          ${renderBadge(scores.parks, '🌳 Parks')}
+          ${renderBadge(scores.safety, '🛡️ Safety')}
+          ${renderBadge(scores.groceries, '🛒 Groceries')}
+        </div>
+      </div>
+
+      <!-- POI summary -->
+      <div class="px-6 py-4 grid grid-cols-2 sm:grid-cols-4 gap-3 text-center text-sm">
+        <div><span class="block text-lg">🌳</span>${pois.parks.length} park${pois.parks.length !== 1 ? 's' : ''}</div>
+        <div><span class="block text-lg">🛒</span>${pois.groceries.length} store${pois.groceries.length !== 1 ? 's' : ''}</div>
+        <div><span class="block text-lg">🚇</span>${pois.transit.length} transit stop${pois.transit.length !== 1 ? 's' : ''}</div>
+        <div><span class="block text-lg">🍽️</span>${pois.dining.length} restaurant${pois.dining.length !== 1 ? 's' : ''}</div>
+      </div>
+
+      <!-- Crime breakdown -->
+      ${crimeData ? `
+      <div class="px-6 py-4 border-t border-gray-100">
+        <h4 class="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">🛡️ Crime Breakdown (400m, last 12 months)</h4>
+        <div class="grid grid-cols-3 gap-3 text-center text-sm mb-2">
+          <div><span class="block text-xs text-gray-400">Violent</span><span class="font-bold text-red-600">${crimeData.violent}</span></div>
+          <div><span class="block text-xs text-gray-400">Property</span><span class="font-bold text-orange-600">${crimeData.property}</span></div>
+          <div><span class="block text-xs text-gray-400">Total</span><span class="font-bold text-gray-700">${crimeData.total}</span></div>
+        </div>
+        ${crimeData.breakdown.length ? `
+        <details class="text-xs text-gray-500">
+          <summary class="cursor-pointer hover:text-gray-700">View by category</summary>
+          <ul class="mt-1 space-y-0.5 pl-2">
+            ${crimeData.breakdown.map(b => `<li>${b.category}: <strong>${b.count}</strong></li>`).join('')}
+          </ul>
+        </details>` : ''}
+      </div>` : ''}
+
+      <!-- Save button -->
+      <div class="px-6 py-3 bg-gray-50 flex justify-end">
+        <button id="btn-save" class="px-4 py-2 rounded-lg text-sm font-semibold text-white transition-colors"
+                style="background:#0053e2" onmouseover="this.style.background='#004ac9'" onmouseout="this.style.background='#0053e2'">
+          ⭐ Save Address
+        </button>
+      </div>
+    </div>
+  `;
+
+  $('btn-save').addEventListener('click', () => {
+    saveAddress({
+      address: geo.display_name,
+      scores,
+      passesCommute: commute.passesCommute,
+      method: commute.method,
+      rushMin: commute.rushMinutes,
+    });
+    $('btn-save').textContent = '✓ Saved!';
+    $('btn-save').disabled = true;
+  });
+}
+
+function renderSaved() {
+  const list = loadSaved();
+  const el = $('saved-list');
+  if (!list.length) {
+    el.innerHTML = '<p class="text-gray-400 text-sm italic">No saved addresses yet.</p>';
+    return;
+  }
+  el.innerHTML = list.map(e => {
+    const icon = e.passesCommute ? '✅' : '❌';
+    return `<div class="flex items-center justify-between gap-2 p-3 bg-white rounded-lg border border-gray-100 shadow-sm">
+      <div class="flex items-center gap-2 min-w-0">
+        <span>${icon}</span>
+        <div class="min-w-0">
+          <p class="text-sm font-medium text-gray-700 truncate">${e.address}</p>
+          <p class="text-xs text-gray-400">~${e.rushMin} min rush hour · Walk ${e.scores.walkability} · Safety ${e.scores.safety ?? 'N/A'}</p>
+        </div>
+      </div>
+      <button onclick="window.__removeSaved('${e.address.replace(/'/g, "\\'")}')"
+              class="text-gray-300 hover:text-red-500 text-lg flex-shrink-0" title="Remove">×</button>
+    </div>`;
+  }).join('');
+}
+
+// ── Main flow ───────────────────────────────────────────────────
+async function analyzeAddress(address) {
+  setLoading(true);
+  $('result').innerHTML = '';
+  $('error').classList.add('hidden');
+
+  try {
+    // Step 1: geocode
+    const geo = await geocode(address);
+
+    // Step 2: parallel data fetches
+    const [driveData, pois, crimeCount] = await Promise.all([
+      getDriveTime(geo.lat, geo.lng),
+      getNearbyPOIs(geo.lat, geo.lng),
+      getCrimeData(geo.lat, geo.lng),
+    ]);
+
+    // Step 3: scoring
+    const shuttle = checkShuttleProximity(geo.lat, geo.lng);
+    const commute = evaluateCommute(driveData.durationSec, shuttle);
+    const scores = {
+      walkability: scoreWalkability(pois),
+      parks:       scoreParks(pois),
+      safety:      scoreSafety(crimeCount),
+      groceries:   scoreGroceries(pois),
+    };
+
+    // Step 4: render
+    showRoute(driveData.geometry);
+    showApartment(geo.lat, geo.lng, geo.display_name, commute.passesCommute);
+    showPOIs(pois);
+    renderResult({ commute, shuttle, pois, scores, geo, crimeData: crimeCount });
+
+  } catch (err) {
+    $('error').textContent = `⚠️ ${err.message}`;
+    $('error').classList.remove('hidden');
+  } finally {
+    setLoading(false);
+  }
+}
+
+// ── Init ────────────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', () => {
+  initMap();
+  renderSaved();
+
+  window.__removeSaved = removeSaved;
+
+  $('form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const addr = $('address').value.trim();
+    if (addr) analyzeAddress(addr);
+  });
+});
