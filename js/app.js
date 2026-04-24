@@ -51,7 +51,7 @@ function renderBadge(score, label) {
 }
 
 function renderResult(data) {
-  const { commute, shuttle, pois, scores, geo } = data;
+  const { commute, shuttle, pois, scores, geo, crimeData } = data;
   const passIcon = commute.passesCommute
     ? '<span class="text-green-600 text-2xl">✅</span>'
     : '<span class="text-red-600 text-2xl">❌</span>';
@@ -126,6 +126,24 @@ function renderResult(data) {
         <div><span class="block text-lg">🚇</span>${pois.transit.length} transit stop${pois.transit.length !== 1 ? 's' : ''}</div>
         <div><span class="block text-lg">🍽️</span>${pois.dining.length} restaurant${pois.dining.length !== 1 ? 's' : ''}</div>
       </div>
+
+      <!-- Crime breakdown -->
+      ${crimeData ? `
+      <div class="px-6 py-4 border-t border-gray-100">
+        <h4 class="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">🛡️ Crime Breakdown (400m, last 12 months)</h4>
+        <div class="grid grid-cols-3 gap-3 text-center text-sm mb-2">
+          <div><span class="block text-xs text-gray-400">Violent</span><span class="font-bold text-red-600">${crimeData.violent}</span></div>
+          <div><span class="block text-xs text-gray-400">Property</span><span class="font-bold text-orange-600">${crimeData.property}</span></div>
+          <div><span class="block text-xs text-gray-400">Total</span><span class="font-bold text-gray-700">${crimeData.total}</span></div>
+        </div>
+        ${crimeData.breakdown.length ? `
+        <details class="text-xs text-gray-500">
+          <summary class="cursor-pointer hover:text-gray-700">View by category</summary>
+          <ul class="mt-1 space-y-0.5 pl-2">
+            ${crimeData.breakdown.map(b => `<li>${b.category}: <strong>${b.count}</strong></li>`).join('')}
+          </ul>
+        </details>` : ''}
+      </div>` : ''}
 
       <!-- Save button -->
       <div class="px-6 py-3 bg-gray-50 flex justify-end">
@@ -204,7 +222,7 @@ async function analyzeAddress(address) {
     showRoute(driveData.geometry);
     showApartment(geo.lat, geo.lng, geo.display_name, commute.passesCommute);
     showPOIs(pois);
-    renderResult({ commute, shuttle, pois, scores, geo });
+    renderResult({ commute, shuttle, pois, scores, geo, crimeData: crimeCount });
 
   } catch (err) {
     $('error').textContent = `⚠️ ${err.message}`;

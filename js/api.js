@@ -82,9 +82,18 @@ export async function getNearbyPOIs(lat, lng) {
   return pois;
 }
 
+// Crime categories that actually affect residential safety.
+// Excludes noise like lost property, non-criminal, courtesy reports, traffic, etc.
+const SAFETY_CATEGORIES = [
+  'Assault', 'Robbery', 'Burglary', 'Motor Vehicle Theft',
+  'Arson', 'Homicide', 'Weapons Carrying Etc',
+  'Rape', 'Human Trafficking, Commercial Sex Acts',
+  'Larceny Theft',  // includes car break-ins — a legit SF concern
+];
+
 /**
- * Get recent crime incidents from DataSF near given coords.
- * Returns count of incidents in the last 12 months.
+ * Get recent safety-relevant crime incidents from DataSF near given coords.
+ * Returns { total, violent, property } counts over the last 12 months.
  */
 export async function getCrimeData(lat, lng) {
   const r = CRIME_RADIUS_M;
@@ -92,12 +101,36 @@ export async function getCrimeData(lat, lng) {
   oneYearAgo.setFullYear(oneYearAgo.getFullYear() - 1);
   const dateStr = oneYearAgo.toISOString().split('T')[0];
 
+  const catFilter = SAFETY_CATEGORIES.map(c => `'${c}'`).join(',');
   const url = `${DATASF}?$where=within_circle(point, ${lat}, ${lng}, ${r})` +
-    ` AND incident_date >= '${dateStr}'&$select=count(*) as cnt`;
+    ` AND incident_date >= '${dateStr}'` +
+    ` AND incident_category in(${catFilter})` +
+    `&$select=incident_category, count(*) as cnt` +
+    `&$group=incident_category&$order=cnt DESC`;
   try {
     const res = await fetch(encodeURI(url));
     const data = await res.json();
-    return data[0]?.cnt ? +data[0].cnt : 0;
+
+    const violent = ['Assault', 'Robbery', 'Homicide', 'Rape',
+      'Weapons Carrying Etc', 'Human Trafficking, Commercial Sex Acts'];
+
+    let totalCount = 0;
+    let violentCount = 0;
+    let propertyCount = 0;
+    const breakdown = [];
+
+    for (const row of data) {
+      const cnt = +row.cnt;
+      totalCount += cnt;
+      if (violent.includes(row.incident_category)) {
+        violentCount += cnt;
+      } else {
+        propertyCount += cnt;
+      }
+      breakdown.push({ category: row.incident_category, count: cnt });
+    }
+
+    return { total: totalCount, violent: violentCount, property: propertyCount, breakdown };
   } catch {
     // DataSF can be flaky — return null so we show "N/A" instead of wrong data
     return null;

@@ -84,16 +84,26 @@ export function scoreParks(pois) {
 }
 
 /**
- * Score safety 0-100 from crime count.
- * Fewer incidents → higher score.
+ * Score safety 0-100 from crime data.
+ * Uses weighted scoring: violent crimes count 3x more than property crimes.
+ * Thresholds calibrated for SF density (400m radius, 12 months).
+ *
+ * For reference in a 400m radius over 12 months:
+ *   Very safe SF neighborhood: ~10-40 total filtered incidents
+ *   Average neighborhood:      ~40-120
+ *   Rough neighborhood:        ~120-300
+ *   Tenderloin/6th St:          ~300-800+
  */
-export function scoreSafety(crimeCount) {
-  if (crimeCount === null) return null; // data unavailable
-  if (crimeCount <= 5)   return 95;
-  if (crimeCount <= 15)  return 80;
-  if (crimeCount <= 40)  return 65;
-  if (crimeCount <= 80)  return 45;
-  if (crimeCount <= 150) return 25;
+export function scoreSafety(crimeData) {
+  if (crimeData === null) return null;
+  // Weight violent crimes 3x vs property crimes
+  const weighted = (crimeData.violent * 3) + crimeData.property;
+  if (weighted <= 30)  return 95;
+  if (weighted <= 60)  return 85;
+  if (weighted <= 120) return 70;
+  if (weighted <= 200) return 55;
+  if (weighted <= 350) return 40;
+  if (weighted <= 600) return 25;
   return 10;
 }
 
