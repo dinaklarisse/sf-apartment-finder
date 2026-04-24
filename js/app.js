@@ -4,7 +4,7 @@
 import { geocode, getDriveTime, getNearbyPOIs, getCrimeData } from './api.js';
 import { checkShuttleProximity, evaluateCommute,
   scoreWalkability, scoreParks, scoreSafety, scoreGroceries,
-  scoreColor, scoreLabel } from './scoring.js';
+  scoreColor, scoreLabel, haversineM } from './scoring.js';
 import { initMap, showRoute, showApartment, showPOIs } from './map.js';
 import { RUSH_HOUR_MULTIPLIER, MAX_COMMUTE_MIN, SHUTTLE_PROXIMITY_M } from './config.js';
 
@@ -37,6 +37,47 @@ function setLoading(on) {
   $('btn-check').disabled = on;
   $('spinner').classList.toggle('hidden', !on);
   $('btn-text').textContent = on ? 'Analyzing…' : 'Check Address';
+}
+
+/**
+ * Return the closest N POIs from a list, sorted by distance from (lat, lng).
+ */
+function closestN(items, lat, lng, n = 5) {
+  return items
+    .filter(p => p.lat && p.lng)
+    .map(p => ({ ...p, distM: haversineM(lat, lng, p.lat, p.lng) }))
+    .sort((a, b) => a.distM - b.distM)
+    .slice(0, n);
+}
+
+function formatDist(meters) {
+  return meters < 1000
+    ? `${Math.round(meters)}m`
+    : `${(meters / 1000).toFixed(1)}km`;
+}
+
+function renderPoiAccordion(emoji, label, items, lat, lng) {
+  const closest = closestN(items, lat, lng);
+  const count = items.length;
+  const noun = count === 1 ? label.replace(/s$/, '') : label;
+  if (!closest.length) {
+    return `<div class="text-center text-sm text-gray-400">
+      <span class="block text-lg">${emoji}</span>0 ${label}
+    </div>`;
+  }
+  return `<details class="border border-gray-100 rounded-lg overflow-hidden">
+    <summary class="flex items-center gap-2 px-4 py-3 cursor-pointer hover:bg-gray-50 transition-colors text-sm">
+      <span class="text-lg">${emoji}</span>
+      <span class="font-semibold text-gray-700">${count} ${noun}</span>
+      <span class="ml-auto text-xs text-gray-400">closest ${closest.length} ▾</span>
+    </summary>
+    <ul class="border-t border-gray-100 divide-y divide-gray-50">
+      ${closest.map(p => `<li class="flex items-center justify-between px-4 py-2 text-sm">
+        <span class="text-gray-600 truncate">${p.name}</span>
+        <span class="text-xs text-gray-400 flex-shrink-0 ml-2">${formatDist(p.distM)}</span>
+      </li>`).join('')}
+    </ul>
+  </details>`;
 }
 
 function renderBadge(score, label) {
@@ -119,12 +160,13 @@ function renderResult(data) {
         </div>
       </div>
 
-      <!-- POI summary -->
-      <div class="px-6 py-4 grid grid-cols-2 sm:grid-cols-4 gap-3 text-center text-sm">
-        <div><span class="block text-lg">🌳</span>${pois.parks.length} park${pois.parks.length !== 1 ? 's' : ''}</div>
-        <div><span class="block text-lg">🛒</span>${pois.groceries.length} store${pois.groceries.length !== 1 ? 's' : ''}</div>
-        <div><span class="block text-lg">🚇</span>${pois.transit.length} transit stop${pois.transit.length !== 1 ? 's' : ''}</div>
-        <div><span class="block text-lg">🍽️</span>${pois.dining.length} restaurant${pois.dining.length !== 1 ? 's' : ''}</div>
+      <!-- POI accordions -->
+      <div class="px-6 py-4 space-y-2">
+        <h4 class="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Nearby Places (closest 5)</h4>
+        ${renderPoiAccordion('🌳', 'parks',         pois.parks,     geo.lat, geo.lng)}
+        ${renderPoiAccordion('🛒', 'stores',        pois.groceries, geo.lat, geo.lng)}
+        ${renderPoiAccordion('🚇', 'transit stops', pois.transit,   geo.lat, geo.lng)}
+        ${renderPoiAccordion('🍽️', 'restaurants',   pois.dining,    geo.lat, geo.lng)}
       </div>
 
       <!-- Crime breakdown -->
