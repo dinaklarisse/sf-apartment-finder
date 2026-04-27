@@ -267,10 +267,10 @@ async function analyzeAddress(address) {
       campus.rushMultiplier, campus.maxCommuteMin,
     );
     const scores = {
-      walkability: scoreWalkability(pois),
-      parks:       scoreParks(pois),
+      walkability: scoreWalkability(pois, geo.lat, geo.lng),
+      parks:       scoreParks(pois, geo.lat, geo.lng),
       safety:      scoreSafety(crimeCount),
-      groceries:   scoreGroceries(pois),
+      groceries:   scoreGroceries(pois, geo.lat, geo.lng),
     };
 
     // Step 4: render

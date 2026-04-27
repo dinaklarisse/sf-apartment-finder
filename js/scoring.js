@@ -1,7 +1,7 @@
 /**
  * Scoring logic for apartment evaluation.
  */
-import { ALL_SHUTTLE_STOPS, SHUTTLE_PROXIMITY_M } from './config.js';
+import { ALL_SHUTTLE_STOPS, SHUTTLE_PROXIMITY_M, SCORE_SIGMA_M } from './config.js';
 
 /**
  * Haversine distance between two points in meters.
@@ -61,27 +61,48 @@ export function evaluateCommute(driveDurationSec, shuttleResult, rushMultiplier 
   return { passesCommute, rushMinutes, freeFlowMin: Math.round(freeFlowMin), method };
 }
 
+// ── Distance-weighted scoring ───────────────────────────────────
+
+/**
+ * Gaussian weight: 1.0 at distance 0, ~0.61 at 1σ, ~0.14 at 2σ.
+ */
+function gaussianWeight(distM, sigma = SCORE_SIGMA_M) {
+  return Math.exp(-0.5 * (distM / sigma) ** 2);
+}
+
+/**
+ * Sum of Gaussian-weighted contributions from a list of POIs.
+ * Each nearby POI contributes 0–1 based on distance from (lat, lng).
+ */
+function weightedCount(items, lat, lng) {
+  return items.reduce((sum, p) => {
+    if (!p.lat || !p.lng) return sum;
+    return sum + gaussianWeight(haversineM(lat, lng, p.lat, p.lng));
+  }, 0);
+}
+
 /**
  * Score walkability 0-100 based on nearby amenity density.
- * Rough heuristic: transit stops, dining, groceries each contribute.
+ * Uses distance-weighted counts so farther POIs taper smoothly.
  */
-export function scoreWalkability(pois) {
-  const transit = Math.min(pois.transit.length, 8) * 5;   // max 40
-  const dining  = Math.min(pois.dining.length, 8) * 3;    // max 24
-  const grocery = Math.min(pois.groceries.length, 6) * 4; // max 24
-  const other   = Math.min(pois.other.length, 4) * 3;     // max 12
-  return Math.min(transit + dining + grocery + other, 100);
+export function scoreWalkability(pois, lat, lng) {
+  const transit = Math.min(weightedCount(pois.transit,   lat, lng), 8) * 5;   // max 40
+  const dining  = Math.min(weightedCount(pois.dining,    lat, lng), 8) * 3;   // max 24
+  const grocery = Math.min(weightedCount(pois.groceries, lat, lng), 6) * 4;   // max 24
+  const other   = Math.min(weightedCount(pois.other,     lat, lng), 4) * 3;   // max 12
+  return Math.min(Math.round(transit + dining + grocery + other), 100);
 }
 
 /**
  * Score park access 0-100.
+ * Weighted count: a park at 200m ≈ 0.98, at 1km ≈ 0.61, at 1.8km ≈ 0.20.
  */
-export function scoreParks(pois) {
-  const count = pois.parks.length;
-  if (count === 0) return 0;
-  if (count === 1) return 40;
-  if (count === 2) return 60;
-  if (count <= 4)  return 80;
+export function scoreParks(pois, lat, lng) {
+  const wc = weightedCount(pois.parks, lat, lng);
+  if (wc < 0.2)  return 0;
+  if (wc < 1.0)  return 40;
+  if (wc < 2.0)  return 60;
+  if (wc < 3.5)  return 80;
   return 100;
 }
 
@@ -112,12 +133,12 @@ export function scoreSafety(crimeData) {
 /**
  * Score groceries / amenities 0-100.
  */
-export function scoreGroceries(pois) {
-  const g = pois.groceries.length;
-  if (g === 0) return 0;
-  if (g <= 2)  return 40;
-  if (g <= 5)  return 65;
-  if (g <= 8)  return 85;
+export function scoreGroceries(pois, lat, lng) {
+  const wc = weightedCount(pois.groceries, lat, lng);
+  if (wc < 0.2)  return 0;
+  if (wc < 1.5)  return 40;
+  if (wc < 4.0)  return 65;
+  if (wc < 7.0)  return 85;
   return 100;
 }
 

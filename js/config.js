@@ -38,8 +38,13 @@ export const MAX_COMMUTE_MIN = CAMPUSES.sbo.maxCommuteMin;
 export const SHUTTLE_PROXIMITY_M = 800;
 
 // Radius (meters) for POI / crime scans
-export const POI_RADIUS_M = 800;
+// Extended to 1800m so Gaussian weighting can taper smoothly (σ = 1000m).
+export const POI_RADIUS_M = 1800;
 export const CRIME_RADIUS_M = 400;
+
+// Standard deviation for distance-weighted scoring (meters).
+// A POI right next door ≈ 1.0, at 1 km ≈ 0.61, at 1.8 km ≈ 0.20.
+export const SCORE_SIGMA_M = 1000;
 
 // ── Shuttle routes from the official schedule ───────────────────
 // Each route has a name, service days, ordered stops, and destination(s).
