@@ -1,12 +1,14 @@
 /**
  * Map rendering with Leaflet — multi-route shuttle visualization.
  */
-import { OFFICE, SHUTTLE_ROUTES, COLORS } from './config.js';
+import { OFFICE, SHUTTLE_ROUTES, COLORS, CAMPUSES, getRoutesForCampus } from './config.js';
 
 let map = null;
 let routeLayer = null;
 let poiLayerGroup = null;
 let markerLayer = null;
+let officeMarker = null;
+let shuttleLayerGroup = null;
 
 const ICON_OFFICE = L.divIcon({
   className: '',
@@ -41,7 +43,7 @@ const ICON_FAIL = L.divIcon({
 /**
  * Initialize the map centered on SF.
  */
-export function initMap() {
+export function initMap(campusId = 'sbo') {
   map = L.map('map', { zoomControl: false }).setView([37.76, -122.44], 12);
   L.control.zoom({ position: 'bottomright' }).addTo(map);
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -49,35 +51,48 @@ export function initMap() {
     maxZoom: 18,
   }).addTo(map);
 
-  // Office marker
-  L.marker([OFFICE.lat, OFFICE.lng], { icon: ICON_OFFICE })
-    .bindPopup(`<strong>Walmart Office</strong><br>${OFFICE.label}`)
-    .addTo(map);
+  shuttleLayerGroup = L.layerGroup().addTo(map);
+  poiLayerGroup = L.layerGroup().addTo(map);
+  markerLayer = L.layerGroup().addTo(map);
 
-  // Draw each shuttle route
-  for (const route of SHUTTLE_ROUTES) {
-    // Line from stops → office
+  drawCampus(campusId);
+}
+
+/**
+ * Redraw office marker and shuttle routes for the selected campus.
+ */
+export function drawCampus(campusId) {
+  const campus = CAMPUSES[campusId];
+  const routes = getRoutesForCampus(campusId);
+
+  // Clear previous office + shuttle layers
+  if (officeMarker) map.removeLayer(officeMarker);
+  shuttleLayerGroup.clearLayers();
+
+  // Office marker
+  officeMarker = L.marker([campus.lat, campus.lng], { icon: ICON_OFFICE })
+    .bindPopup(`<strong>Walmart Office</strong><br>${campus.label}`);
+  officeMarker.addTo(map);
+
+  // Draw shuttle routes for this campus
+  for (const route of routes) {
     const latlngs = [
       ...route.stops.map(s => [s.lat, s.lng]),
-      [OFFICE.lat, OFFICE.lng],
+      [campus.lat, campus.lng],
     ];
     L.polyline(latlngs, {
       color: route.color,
       weight: 3,
       opacity: 0.55,
       dashArray: '6 5',
-    }).bindPopup(`<strong>${route.name}</strong><br>${route.service}`).addTo(map);
+    }).bindPopup(`<strong>${route.name}</strong><br>${route.service}`).addTo(shuttleLayerGroup);
 
-    // Stop markers
     for (const s of route.stops) {
       L.marker([s.lat, s.lng], { icon: shuttleIcon(route.color) })
         .bindPopup(`<strong>${s.name}</strong><br>${route.name}<br><em>${route.service}</em>`)
-        .addTo(map);
+        .addTo(shuttleLayerGroup);
     }
   }
-
-  poiLayerGroup = L.layerGroup().addTo(map);
-  markerLayer = L.layerGroup().addTo(map);
 }
 
 /**
@@ -91,13 +106,14 @@ export function showRoute(geojson) {
 }
 
 /**
- * Place apartment marker and zoom to fit.
+ * Place apartment marker and zoom to fit the selected campus.
  */
-export function showApartment(lat, lng, label, passes) {
+export function showApartment(lat, lng, label, passes, campusId = 'sbo') {
+  const campus = CAMPUSES[campusId];
   markerLayer.clearLayers();
   const icon = passes ? ICON_APARTMENT : ICON_FAIL;
   L.marker([lat, lng], { icon }).bindPopup(`<strong>${label}</strong>`).addTo(markerLayer);
-  const bounds = L.latLngBounds([[lat, lng], [OFFICE.lat, OFFICE.lng]]);
+  const bounds = L.latLngBounds([[lat, lng], [campus.lat, campus.lng]]);
   map.fitBounds(bounds.pad(0.3));
 }
 

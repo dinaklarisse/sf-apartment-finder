@@ -1,7 +1,7 @@
 /**
  * Scoring logic for apartment evaluation.
  */
-import { ALL_SHUTTLE_STOPS, SHUTTLE_PROXIMITY_M, RUSH_HOUR_MULTIPLIER, MAX_COMMUTE_MIN } from './config.js';
+import { ALL_SHUTTLE_STOPS, SHUTTLE_PROXIMITY_M } from './config.js';
 
 /**
  * Haversine distance between two points in meters.
@@ -18,13 +18,14 @@ export function haversineM(lat1, lng1, lat2, lng2) {
 
 /**
  * Check if address is near any shuttle stop.
+ * Accepts an optional filtered stop list (for campus-specific checks).
  * Returns { onRoute, nearestStop, nearbyStops[] }
  */
-export function checkShuttleProximity(lat, lng) {
+export function checkShuttleProximity(lat, lng, stops = ALL_SHUTTLE_STOPS) {
   let nearest = { name: '', distM: Infinity, route: '', service: '' };
   const nearby = [];
 
-  for (const stop of ALL_SHUTTLE_STOPS) {
+  for (const stop of stops) {
     const d = haversineM(lat, lng, stop.lat, stop.lng);
     if (d < nearest.distM) {
       nearest = { name: stop.name, distM: d, route: stop.route, service: stop.service };
@@ -47,11 +48,12 @@ export function checkShuttleProximity(lat, lng) {
 
 /**
  * Evaluate commute.  Returns { passesCommute, rushMinutes, freeFlowMin, method }
+ * Accepts campus-specific multiplier and max commute.
  */
-export function evaluateCommute(driveDurationSec, shuttleResult) {
+export function evaluateCommute(driveDurationSec, shuttleResult, rushMultiplier = 1.55, maxCommuteMin = 30) {
   const freeFlowMin = driveDurationSec / 60;
-  const rushMinutes = Math.round(freeFlowMin * RUSH_HOUR_MULTIPLIER);
-  const driveOk = rushMinutes <= MAX_COMMUTE_MIN;
+  const rushMinutes = Math.round(freeFlowMin * rushMultiplier);
+  const driveOk = rushMinutes <= maxCommuteMin;
   const passesCommute = driveOk || shuttleResult.onRoute;
   const method = shuttleResult.onRoute && !driveOk ? 'shuttle' :
     driveOk && !shuttleResult.onRoute ? 'drive' :

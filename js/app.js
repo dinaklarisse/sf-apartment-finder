@@ -5,8 +5,12 @@ import { geocode, getDriveTime, getNearbyPOIs, getCrimeData } from './api.js';
 import { checkShuttleProximity, evaluateCommute,
   scoreWalkability, scoreParks, scoreSafety, scoreGroceries,
   scoreColor, scoreLabel, haversineM } from './scoring.js';
-import { initMap, showRoute, showApartment, showPOIs } from './map.js';
-import { RUSH_HOUR_MULTIPLIER, MAX_COMMUTE_MIN, SHUTTLE_PROXIMITY_M } from './config.js';
+import { initMap, showRoute, showApartment, showPOIs, drawCampus } from './map.js';
+import { CAMPUSES, SHUTTLE_PROXIMITY_M, getStopsForCampus } from './config.js';
+
+// ── Campus selection ─────────────────────────────────────────
+let activeCampusId = 'sbo';
+function getActiveCampus() { return CAMPUSES[activeCampusId]; }
 
 // ── Saved addresses (localStorage) ──────────────────────────────
 const STORAGE_KEY = 'sf_apt_saved';
@@ -108,6 +112,8 @@ function renderResult(data) {
     ? `${Math.round(shuttle.nearest.distM)}m`
     : `${(shuttle.nearest.distM / 1000).toFixed(1)}km`;
 
+  const campus = getActiveCampus();
+
   $('result').innerHTML = `
     <div class="bg-white rounded-2xl shadow-lg border border-gray-100 overflow-hidden">
       <!-- Header -->
@@ -119,6 +125,7 @@ function renderResult(data) {
             <p class="text-sm font-medium ${commute.passesCommute ? 'text-emerald-700' : 'text-red-700'}">
               ${methodMap[commute.method]}
             </p>
+            <p class="text-xs text-gray-400 mt-0.5">→ ${campus.shortLabel}</p>
           </div>
         </div>
       </div>
@@ -128,7 +135,7 @@ function renderResult(data) {
         <div>
           <span class="text-gray-400 block">Rush Hour Drive</span>
           <span class="font-bold text-gray-700">~${commute.rushMinutes} min</span>
-          <span class="text-xs text-gray-400 block">(free-flow ${commute.freeFlowMin} min × ${RUSH_HOUR_MULTIPLIER}x)</span>
+          <span class="text-xs text-gray-400 block">(free-flow ${commute.freeFlowMin} min × ${campus.rushMultiplier}x)</span>
         </div>
         <div>
           <span class="text-gray-400 block">Nearest Shuttle Stop</span>
@@ -239,20 +246,26 @@ async function analyzeAddress(address) {
   $('result').innerHTML = '';
   $('error').classList.add('hidden');
 
+  const campus = getActiveCampus();
+  const campusStops = getStopsForCampus(activeCampusId);
+
   try {
     // Step 1: geocode
     const geo = await geocode(address);
 
-    // Step 2: parallel data fetches
+    // Step 2: parallel data fetches (drive to selected campus)
     const [driveData, pois, crimeCount] = await Promise.all([
-      getDriveTime(geo.lat, geo.lng),
+      getDriveTime(geo.lat, geo.lng, campus.lat, campus.lng),
       getNearbyPOIs(geo.lat, geo.lng),
       getCrimeData(geo.lat, geo.lng),
     ]);
 
-    // Step 3: scoring
-    const shuttle = checkShuttleProximity(geo.lat, geo.lng);
-    const commute = evaluateCommute(driveData.durationSec, shuttle);
+    // Step 3: scoring (campus-specific shuttle stops + multiplier)
+    const shuttle = checkShuttleProximity(geo.lat, geo.lng, campusStops);
+    const commute = evaluateCommute(
+      driveData.durationSec, shuttle,
+      campus.rushMultiplier, campus.maxCommuteMin,
+    );
     const scores = {
       walkability: scoreWalkability(pois),
       parks:       scoreParks(pois),
@@ -262,7 +275,7 @@ async function analyzeAddress(address) {
 
     // Step 4: render
     showRoute(driveData.geometry);
-    showApartment(geo.lat, geo.lng, geo.display_name, commute.passesCommute);
+    showApartment(geo.lat, geo.lng, geo.display_name, commute.passesCommute, activeCampusId);
     showPOIs(pois);
     renderResult({ commute, shuttle, pois, scores, geo, crimeData: crimeCount });
 
@@ -276,10 +289,19 @@ async function analyzeAddress(address) {
 
 // ── Init ────────────────────────────────────────────────────────
 document.addEventListener('DOMContentLoaded', () => {
-  initMap();
+  initMap(activeCampusId);
   renderSaved();
 
   window.__removeSaved = removeSaved;
+
+  // Campus toggle
+  $('campus-toggle').addEventListener('change', (e) => {
+    activeCampusId = e.target.value;
+    const campus = getActiveCampus();
+    drawCampus(activeCampusId);
+    $('campus-label').textContent = campus.shortLabel;
+    $('result').innerHTML = '';
+  });
 
   $('form').addEventListener('submit', (e) => {
     e.preventDefault();

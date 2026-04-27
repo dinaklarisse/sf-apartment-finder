@@ -2,17 +2,37 @@
  * Configuration constants for SF Apartment Finder.
  *
  * Shuttle stops sourced from "Walmart Shuttle Schedule - All.pdf"
- * covering routes to SBO (San Bruno Office, 850 Cherry Ave).
+ * covering routes to SBO and Sunnyvale Crossman campus.
  */
 
-// Walmart office location
-export const OFFICE = { lat: 37.6213, lng: -122.4098, label: '850 Cherry Ave, San Bruno' };
+// ── Campus definitions ──────────────────────────────────────────
+export const CAMPUSES = {
+  sbo: {
+    id: 'sbo',
+    lat: 37.6213,
+    lng: -122.4098,
+    label: '850 Cherry Ave, San Bruno',
+    shortLabel: 'San Bruno (SBO)',
+    rushMultiplier: 1.55,   // SF→San Bruno: typically 1.4-1.7x
+    maxCommuteMin: 30,
+  },
+  sunnyvale: {
+    id: 'sunnyvale',
+    lat: 37.3861,
+    lng: -122.0300,
+    label: '640 W California Ave, Sunnyvale (Crossman)',
+    shortLabel: 'Sunnyvale (Crossman)',
+    rushMultiplier: 1.65,   // SF→Sunnyvale: typically 1.5-1.8x
+    maxCommuteMin: 45,
+  },
+};
 
-// Rush-hour traffic multiplier (SF→San Bruno corridor: typically 1.4-1.7x)
-export const RUSH_HOUR_MULTIPLIER = 1.55;
+// Default campus — backward-compatible alias
+export const OFFICE = CAMPUSES.sbo;
 
-// Max acceptable commute in minutes (after multiplier)
-export const MAX_COMMUTE_MIN = 30;
+// Legacy exports — used as fallbacks; prefer campus-specific values
+export const RUSH_HOUR_MULTIPLIER = CAMPUSES.sbo.rushMultiplier;
+export const MAX_COMMUTE_MIN = CAMPUSES.sbo.maxCommuteMin;
 
 // How close (meters) an apartment must be to a shuttle stop (~0.5 mi)
 export const SHUTTLE_PROXIMITY_M = 800;
@@ -22,13 +42,14 @@ export const POI_RADIUS_M = 800;
 export const CRIME_RADIUS_M = 400;
 
 // ── Shuttle routes from the official schedule ───────────────────
-// Each route has a name, service days, and ordered stops with coords.
-// Stops listed are UNIQUE pickup/dropoff points (AM + PM combined).
+// Each route has a name, service days, ordered stops, and destination(s).
+// dest: 'sbo' | 'sunnyvale' | 'both'
 export const SHUTTLE_ROUTES = [
   // ── Walmart corporate routes (from internal schedule pages 23-30) ──
   {
     name: 'Lombard / Van Ness / Civic Center',
     service: 'Mon–Thu',
+    dest: 'sbo',
     color: '#0053e2',
     stops: [
       { lat: 37.7999, lng: -122.4413, name: 'Lombard @ Scott' },
@@ -44,6 +65,7 @@ export const SHUTTLE_ROUTES = [
   {
     name: 'Divisadero / Castro / Noe Valley',
     service: 'Mon–Thu',
+    dest: 'sbo',
     color: '#e55300',
     stops: [
       { lat: 37.7870, lng: -122.4384, name: 'Divisadero @ Pine' },
@@ -62,6 +84,7 @@ export const SHUTTLE_ROUTES = [
   {
     name: 'Mission',
     service: 'Mon–Thu',
+    dest: 'sbo',
     color: '#9b2d9b',
     stops: [
       { lat: 37.7653, lng: -122.4363, name: '16th @ Market' },
@@ -77,6 +100,7 @@ export const SHUTTLE_ROUTES = [
   {
     name: 'Haight / NoPa',
     service: 'Mon–Thu',
+    dest: 'sbo',
     color: '#2a8703',
     stops: [
       { lat: 37.7692, lng: -122.4530, name: 'Stanyan @ Waller' },
@@ -87,6 +111,7 @@ export const SHUTTLE_ROUTES = [
   {
     name: 'Park Presidio / 19th Ave / Sunset',
     service: 'Mon–Thu',
+    dest: 'sbo',
     color: '#00a4a6',
     stops: [
       { lat: 37.7809, lng: -122.4712, name: 'Park Presidio @ Geary' },
@@ -98,6 +123,7 @@ export const SHUTTLE_ROUTES = [
   {
     name: 'Marin / 19th Ave',
     service: 'Mon–Thu',
+    dest: 'sbo',
     color: '#0e7490',
     stops: [
       { lat: 37.9735, lng: -122.5195, name: 'San Rafael Transit Center' },
@@ -112,6 +138,7 @@ export const SHUTTLE_ROUTES = [
   {
     name: 'SoMa / SFO Office',
     service: 'Mon–Thu',
+    dest: 'sbo',
     color: '#ea1100',
     stops: [
       { lat: 37.7978, lng: -122.4035, name: 'Broadway @ Osgood' },
@@ -122,6 +149,7 @@ export const SHUTTLE_ROUTES = [
   {
     name: 'Glen Park / Divisadero',
     service: 'Fri only',
+    dest: 'sbo',
     color: '#ffc220',
     stops: [
       { lat: 37.7713, lng: -122.4372, name: 'Divisadero @ Haight' },
@@ -131,6 +159,7 @@ export const SHUTTLE_ROUTES = [
   {
     name: 'East Bay (Berkeley / Oakland)',
     service: 'Mon–Thu',
+    dest: 'sbo',
     color: '#888888',
     stops: [
       { lat: 37.8740, lng: -122.2830, name: 'North Berkeley BART' },
@@ -144,6 +173,7 @@ export const SHUTTLE_ROUTES = [
   {
     name: 'Route 50 — SF → SBO / Sunnyvale',
     service: 'Mon–Thu',
+    dest: 'both',
     color: '#6b21a8',
     stops: [
       { lat: 37.7988, lng: -122.3987, name: 'Broadway @ Front St' },
@@ -155,6 +185,7 @@ export const SHUTTLE_ROUTES = [
   {
     name: 'Route 51 — SF → SBO / Sunnyvale',
     service: 'Mon–Thu',
+    dest: 'both',
     color: '#b45309',
     stops: [
       { lat: 37.7692, lng: -122.4530, name: 'Stanyan @ Waller' },
@@ -167,6 +198,7 @@ export const SHUTTLE_ROUTES = [
   {
     name: 'Route 52 — Cupertino → SBO',
     service: 'Mon–Thu',
+    dest: 'sbo',
     color: '#0369a1',
     stops: [
       { lat: 37.3230, lng: -122.0322, name: '4080 Stevens Creek Blvd, Cupertino' },
@@ -175,6 +207,7 @@ export const SHUTTLE_ROUTES = [
   {
     name: 'Route 54 — SF → Sunnyvale (via SoMa)',
     service: 'Mon–Thu',
+    dest: 'sunnyvale',
     color: '#dc2626',
     stops: [
       { lat: 37.7876, lng: -122.4225, name: 'Bush @ Franklin' },
@@ -186,6 +219,7 @@ export const SHUTTLE_ROUTES = [
   {
     name: 'Route 55 — Newark / Union City → SBO',
     service: 'Mon–Thu',
+    dest: 'sbo',
     color: '#4d7c0f',
     stops: [
       { lat: 37.5434, lng: -122.0293, name: '6100 Newpark Mall Rd, Newark' },
@@ -195,6 +229,7 @@ export const SHUTTLE_ROUTES = [
   {
     name: 'Route 57 — Pleasanton → SBO',
     service: 'Mon–Thu',
+    dest: 'sbo',
     color: '#7e22ce',
     stops: [
       { lat: 37.6963, lng: -121.9105, name: '4501 Rosewood Dr, Pleasanton' },
@@ -203,6 +238,7 @@ export const SHUTTLE_ROUTES = [
   {
     name: 'YouTube / GBus (shuttle sharing)',
     service: 'Mon–Fri (Google schedule)',
+    dest: 'sbo',
     color: '#16a34a',
     stops: [
       // GBus routes serve many SF neighborhoods — pickup at 901 Cherry Ave.
@@ -215,8 +251,25 @@ export const SHUTTLE_ROUTES = [
 
 // Flatten all stops for proximity checks
 export const ALL_SHUTTLE_STOPS = SHUTTLE_ROUTES.flatMap(r =>
-  r.stops.map(s => ({ ...s, route: r.name, service: r.service }))
+  r.stops.map(s => ({ ...s, route: r.name, service: r.service, dest: r.dest }))
 );
+
+/**
+ * Get shuttle routes that serve a given campus.
+ * 'both' routes are included for either campus.
+ */
+export function getRoutesForCampus(campusId) {
+  return SHUTTLE_ROUTES.filter(r => r.dest === campusId || r.dest === 'both');
+}
+
+/**
+ * Get flattened stops for a given campus.
+ */
+export function getStopsForCampus(campusId) {
+  return getRoutesForCampus(campusId).flatMap(r =>
+    r.stops.map(s => ({ ...s, route: r.name, service: r.service, dest: r.dest }))
+  );
+}
 
 // Walmart brand palette
 export const COLORS = {

@@ -22,12 +22,26 @@
       <div class="text-3xl">🏠</div>
       <div>
         <h1 class="text-xl sm:text-2xl font-bold tracking-tight">SF Apartment Finder</h1>
-        <p class="text-blue-200 text-sm">Commute check for Walmart · 850 Cherry Ave, San Bruno</p>
+        <p class="text-blue-200 text-sm">Commute check for Walmart · <span id="campus-label">San Bruno (SBO)</span></p>
       </div>
     </div>
   </header>
 
   <main class="max-w-5xl mx-auto px-4 py-6 space-y-6">
+
+    <!-- Campus toggle -->
+    <div class="flex items-center justify-between bg-white rounded-xl border border-gray-200 px-4 py-3 shadow-sm">
+      <div class="flex items-center gap-2 text-sm text-gray-600">
+        <span class="text-lg">🏢</span>
+        <span class="font-medium">Commute to:</span>
+      </div>
+      <select id="campus-toggle" aria-label="Select campus"
+              class="px-3 py-1.5 rounded-lg border border-gray-200 text-sm font-semibold text-gray-700
+                     bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-400 cursor-pointer">
+        <option value="sbo">San Bruno (SBO) — 850 Cherry Ave</option>
+        <option value="sunnyvale">Sunnyvale (Crossman) — 640 W California Ave</option>
+      </select>
+    </div>
 
     <!-- How it works -->
     <div class="bg-blue-50 border border-blue-100 rounded-xl px-5 py-4 text-sm text-blue-800">
