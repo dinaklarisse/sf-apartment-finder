@@ -11,6 +11,12 @@ import { CAMPUSES, SHUTTLE_PROXIMITY_M, getStopsForCampus } from './config.js';
 // ── Campus selection ─────────────────────────────────────────
 let activeCampusId = 'sbo';
 function getActiveCampus() { return CAMPUSES[activeCampusId]; }
+function getCommuteDirection() {
+  return $('direction-toggle')?.value || 'home-to-work';
+}
+function directionLabel() {
+  return getCommuteDirection() === 'work-to-home' ? 'Work → Home' : 'Home → Work';
+}
 
 // ── Saved addresses (localStorage) ──────────────────────────────
 const STORAGE_KEY = 'sf_apt_saved';
@@ -125,7 +131,7 @@ function renderResult(data) {
             <p class="text-sm font-medium ${commute.passesCommute ? 'text-emerald-700' : 'text-red-700'}">
               ${methodMap[commute.method]}
             </p>
-            <p class="text-xs text-gray-400 mt-0.5">→ ${campus.shortLabel}</p>
+            <p class="text-xs text-gray-400 mt-0.5">${directionLabel()} · ${campus.shortLabel}</p>
           </div>
         </div>
       </div>
@@ -133,7 +139,7 @@ function renderResult(data) {
       <!-- Commute details -->
       <div class="px-6 py-4 border-b border-gray-100 grid grid-cols-2 sm:grid-cols-3 gap-4 text-sm">
         <div>
-          <span class="text-gray-400 block">Rush Hour Drive</span>
+          <span class="text-gray-400 block">${directionLabel()} drive</span>
           <span class="font-bold text-gray-700">~${commute.rushMinutes} min</span>
           <span class="text-xs text-gray-400 block">(free-flow ${commute.freeFlowMin} min × ${campus.rushMultiplier}x)</span>
         </div>
@@ -254,8 +260,16 @@ async function analyzeAddress(address) {
     const geo = await geocode(address);
 
     // Step 2: parallel data fetches (drive to selected campus)
+    const direction = getCommuteDirection();
+    const from = direction === 'work-to-home'
+      ? [campus.lat, campus.lng]
+      : [geo.lat, geo.lng];
+    const to = direction === 'work-to-home'
+      ? [geo.lat, geo.lng]
+      : [campus.lat, campus.lng];
+
     const [driveData, pois, crimeCount] = await Promise.all([
-      getDriveTime(geo.lat, geo.lng, campus.lat, campus.lng),
+      getDriveTime(from[0], from[1], to[0], to[1]),
       getNearbyPOIs(geo.lat, geo.lng),
       getCrimeData(geo.lat, geo.lng),
     ]);
@@ -300,6 +314,10 @@ document.addEventListener('DOMContentLoaded', () => {
     const campus = getActiveCampus();
     drawCampus(activeCampusId);
     $('campus-label').textContent = campus.shortLabel;
+    $('result').innerHTML = '';
+  });
+
+  $('direction-toggle').addEventListener('change', () => {
     $('result').innerHTML = '';
   });
 

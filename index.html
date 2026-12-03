@@ -32,14 +32,27 @@
     <!-- Campus toggle -->
     <div class="flex items-center justify-between bg-white rounded-xl border border-gray-200 px-4 py-3 shadow-sm">
       <div class="flex items-center gap-2 text-sm text-gray-600">
-        <span class="text-lg">🏢</span>
-        <span class="font-medium">Commute to:</span>
+        <span class="text-lg">&#127970;</span>
+        <span class="font-medium">Work location:</span>
       </div>
       <select id="campus-toggle" aria-label="Select campus"
               class="px-3 py-1.5 rounded-lg border border-gray-200 text-sm font-semibold text-gray-700
                      bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-400 cursor-pointer">
         <option value="sbo">San Bruno (SBO) — 850 Cherry Ave</option>
         <option value="sunnyvale">Sunnyvale (Crossman) — 640 W California Ave</option>
+      </select>
+    </div>
+
+    <div class="flex flex-wrap items-center justify-between gap-3 bg-white rounded-xl border border-gray-200 px-4 py-3 shadow-sm">
+      <div>
+        <span class="font-medium text-sm text-gray-600">Commute direction</span>
+        <p class="text-xs text-gray-400">Choose which direction the route estimate displays.</p>
+      </div>
+      <select id="direction-toggle" aria-label="Select commute direction"
+              class="px-3 py-1.5 rounded-lg border border-gray-200 text-sm font-semibold text-gray-700
+                     bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-400 cursor-pointer">
+        <option value="home-to-work">Home → Work</option>
+        <option value="work-to-home">Work → Home</option>
       </select>
     </div>
 
