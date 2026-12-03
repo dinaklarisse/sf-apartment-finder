@@ -8,6 +8,31 @@ const NOMINATIM = 'https://nominatim.openstreetmap.org';
 const OSRM      = 'https://router.project-osrm.org';
 const OVERPASS   = 'https://overpass-api.de/api/interpreter';
 const DATASF     = 'https://data.sfgov.org/resource/wg3w-h783.json';
+const ROUTING_FALLBACK = 'https://routing.openstreetmap.de/routed-car';
+const OVERPASS_FALLBACK = 'https://overpass.kumi.systems/api/interpreter';
+
+async function readJsonResponse(response, service) {
+  const contentType = response.headers.get('content-type') || '';
+  if (!response.ok) {
+    throw new Error(`${service} returned HTTP ${response.status}`);
+  }
+  if (!contentType.includes('json')) {
+    throw new Error(`${service} returned a non-JSON response`);
+  }
+  return response.json();
+}
+
+async function tryJsonRequests(requests, service) {
+  const failures = [];
+  for (const request of requests) {
+    try {
+      return await readJsonResponse(await request(), service);
+    } catch (error) {
+      failures.push(error.message);
+    }
+  }
+  throw new Error(`${service} is unavailable (${failures.join('; ')})`);
+}
 
 /**
  * Geocode a street address → { lat, lng, display_name }
@@ -15,8 +40,9 @@ const DATASF     = 'https://data.sfgov.org/resource/wg3w-h783.json';
 export async function geocode(address) {
   const q = encodeURIComponent(address);
   const url = `${NOMINATIM}/search?q=${q}&format=json&limit=1&countrycodes=us`;
-  const res = await fetch(url, { headers: { 'User-Agent': 'SFApartmentFinder/1.0' } });
-  const data = await res.json();
+  const data = await tryJsonRequests([
+    () => fetch(url, { headers: { 'User-Agent': 'SFApartmentFinder/1.0' } }),
+  ], 'Geocoding service');
   if (!data.length) throw new Error(`Could not geocode "${address}"`);
   return { lat: +data[0].lat, lng: +data[0].lon, display_name: data[0].display_name };
 }
@@ -25,9 +51,11 @@ export async function geocode(address) {
  * Get driving route duration in seconds and distance in meters (free-flow).
  */
 export async function getDriveTime(fromLat, fromLng, toLat = OFFICE.lat, toLng = OFFICE.lng) {
-  const url = `${OSRM}/route/v1/driving/${fromLng},${fromLat};${toLng},${toLat}?overview=full&geometries=geojson`;
-  const res = await fetch(url);
-  const data = await res.json();
+  const path = `/route/v1/driving/${fromLng},${fromLat};${toLng},${toLat}?overview=full&geometries=geojson`;
+  const data = await tryJsonRequests([
+    () => fetch(`${OSRM}${path}`),
+    () => fetch(`${ROUTING_FALLBACK}${path}`),
+  ], 'Routing service');
   if (data.code !== 'Ok' || !data.routes.length) throw new Error('Routing failed');
   const route = data.routes[0];
   return {
@@ -59,12 +87,15 @@ export async function getNearbyPOIs(lat, lng) {
     );
     out center;
   `;
-  const res = await fetch(OVERPASS, {
+  const request = (endpoint) => () => fetch(endpoint, {
     method: 'POST',
     body: `data=${encodeURIComponent(query)}`,
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
   });
-  const data = await res.json();
+  const data = await tryJsonRequests([
+    request(OVERPASS),
+    request(OVERPASS_FALLBACK),
+  ], 'Nearby places service');
 
   const pois = { parks: [], groceries: [], transit: [], dining: [], other: [] };
   for (const el of data.elements) {
